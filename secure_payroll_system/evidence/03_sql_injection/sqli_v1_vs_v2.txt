@@ -1,0 +1,68 @@
+Secure Payroll System - demonstration evidence
+Demonstration : SQL injection: v1_vulnerable (string concatenation) vs v2_secure (parameterised)
+Generated     : 2026-12-21T00:41:47+00:00 by demo.py (genuine program output, not edited)
+Platform      : Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, Python 3.13.18
+Environment   : isolated laboratory database data/lab/sqli_lab.db with synthetic rows only
+==============================================================================
+SQL INJECTION LABORATORY - synthetic data, isolated database
+Database: data/lab/sqli_lab.db
+Scenario: 'lab_ayesha' (role EMPLOYEE) may search only her own record.
+The table holds 6 employees.
+
+--------------------------------------------------------------------------
+INPUT (normal search): Ayesha
+  [v1_vulnerable] SQL sent to the database:
+      SELECT employee_code, full_name, department, salary FROM lab_employees WHERE owner_username = 'lab_ayesha' AND full_name LIKE '%Ayesha%'
+  [v1_vulnerable] rows returned: 1
+      LAB-001 | Ayesha Khan | Engineering | 185000
+  [v2_secure]     SQL sent to the database (input is a bound parameter):
+      SELECT employee_code, full_name, department, salary FROM lab_employees WHERE owner_username = ? AND full_name LIKE ? ESCAPE '\'
+  [v2_secure]     rows returned: 1
+      LAB-001 | Ayesha Khan | Engineering | 185000
+--------------------------------------------------------------------------
+INPUT (tautology injection): ' OR '1'='1' --
+  [v1_vulnerable] SQL sent to the database:
+      SELECT employee_code, full_name, department, salary FROM lab_employees WHERE owner_username = 'lab_ayesha' AND full_name LIKE '%' OR '1'='1' --%'
+  [v1_vulnerable] rows returned: 6
+      LAB-001 | Ayesha Khan | Engineering | 185000
+      LAB-002 | Bilal Ahmed | Engineering | 120000
+      LAB-003 | Sara Malik | Operations | 95000
+      LAB-004 | Kamran Sheikh | Sales | 110000
+      LAB-005 | Hina Raza | Human Resources | 160000
+      LAB-006 | Omar Siddiqui | Finance | 210000
+  [v2_secure]     SQL sent to the database (input is a bound parameter):
+      SELECT employee_code, full_name, department, salary FROM lab_employees WHERE owner_username = ? AND full_name LIKE ? ESCAPE '\'
+  [v2_secure]     rows returned: 0
+      (no rows returned)
+--------------------------------------------------------------------------
+INPUT (UNION injection (dump lab_users)): zzz' UNION SELECT username, password_sha256, role, 0 FROM lab_users --
+  [v1_vulnerable] SQL sent to the database:
+      SELECT employee_code, full_name, department, salary FROM lab_employees WHERE owner_username = 'lab_ayesha' AND full_name LIKE '%zzz' UNION SELECT username, password_sha256, role, 0 FROM lab_users --%'
+  [v1_vulnerable] rows returned: 3
+      lab_ayesha | a4474d25ee9647357d8cd2693fdf7e7a98a767045483a15fa4aaf160fd67122e | EMPLOYEE | 0
+      lab_bilal | cb196d7f60b20f1d05d8dce0f86231234c73cd72fbf792af24a9b3818d8016d5 | EMPLOYEE | 0
+      lab_omar | d8fb91bc114fa13c4edca2879f4cc6701c18d24c573e6e2a3c497188a40552ab | FINANCE | 0
+  [v2_secure]     SQL sent to the database (input is a bound parameter):
+      SELECT employee_code, full_name, department, salary FROM lab_employees WHERE owner_username = ? AND full_name LIKE ? ESCAPE '\'
+  [v2_secure]     rows returned: 0
+      (no rows returned)
+--------------------------------------------------------------------------
+LOGIN BYPASS: username = "lab_omar' --", password = 'anything'
+  [v1_vulnerable_login] SQL: SELECT username, role FROM lab_users WHERE username = 'lab_omar' --' AND password_sha256 = 'ee0874170b7f6f32b8c2ac9573c428d35b575270a66b757c2c0185d2bd09718d'
+  [v1_vulnerable_login] result: LOGGED IN as lab_omar (FINANCE) WITHOUT the password
+  [v2_secure_login]     SQL: SELECT username, role, password_sha256 FROM lab_users WHERE username = ?
+  [v2_secure_login]     result: rejected
+  [v2_secure_login]     correct credentials still work: yes
+--------------------------------------------------------------------------
+CONCLUSION
+  v1_vulnerable : the tautology returned 6 of 6 salary rows to a user entitled to 1, the UNION payload
+                  leaked the lab credential table, and the login was bypassed.
+  v2_secure     : the same inputs returned 0 rows and the login was rejected,
+                  because bound parameters are never interpreted as SQL.
+
+The payroll application's own search (database.search_employees) uses the v2
+technique. The same payload sent to the running system returns nothing:
+  search_employees("' OR '1'='1' --") -> 0 row(s)
+  search_employees("Ayesha")          -> 1 row(s)
+    login with username "omar.fin' --" and a wrong password
+      -> REFUSED [INVALID_CREDENTIALS] Invalid username or password.

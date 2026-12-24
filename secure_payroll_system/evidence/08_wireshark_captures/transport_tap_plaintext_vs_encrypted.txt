@@ -1,0 +1,100 @@
+Secure Payroll System - demonstration evidence
+Demonstration : Socket transport: plaintext laboratory mode (A) versus encrypted mode (B)
+Generated     : 2026-12-21T00:33:01+00:00 by demo.py (genuine program output, not edited)
+Platform      : Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, Python 3.13.18
+Environment   : isolated sandbox - temporary SQLite database, freshly generated RSA-2048 keys, synthetic seed data, real server and client over loopback TCP. Bytes were recorded by a local TCP relay inside demo.py - this is NOT a Wireshark capture; capture your own with docs/WIRESHARK_GUIDE.md
+==============================================================================
+
+[1] MODE A - plaintext laboratory port: login as ayesha, request salary slip, logout
+    8 TCP segments, 1486 bytes recorded
+    segment 1 client->server (51 bytes)
+      0000  00 00 00 2f 7b 22 74 79 70 65 22 3a 22 68 65 6c  .../{"type":"hel
+      0010  6c 6f 22 2c 22 76 65 72 73 69 6f 6e 22 3a 31 2c  lo","version":1,
+      0020  22 6d 6f 64 65 22 3a 22 70 6c 61 69 6e 74 65 78  "mode":"plaintex
+      0030  74 22 7d                                         t"}
+    segment 2 server->client (55 bytes)
+      0000  00 00 00 33 7b 22 74 79 70 65 22 3a 22 68 65 6c  ...3{"type":"hel
+      0010  6c 6f 5f 61 63 6b 22 2c 22 76 65 72 73 69 6f 6e  lo_ack","version
+      0020  22 3a 31 2c 22 6d 6f 64 65 22 3a 22 70 6c 61 69  ":1,"mode":"plai
+      0030  6e 74 65 78 74 22 7d                             ntext"}
+    segment 3 client->server (87 bytes)
+      0000  00 00 00 53 7b 22 69 64 22 3a 31 2c 22 61 63 74  ...S{"id":1,"act
+      0010  69 6f 6e 22 3a 22 6c 6f 67 69 6e 22 2c 22 70 61  ion":"login","pa
+      0020  72 61 6d 73 22 3a 7b 22 75 73 65 72 6e 61 6d 65  rams":{"username
+      0030  22 3a 22 61 79 65 73 68 61 22 2c 22 70 61 73 73  ":"ayesha","pass
+      0040  77 6f 72 64 22 3a 22 45 6d 70 6c 6f 79 65 65 40  word":"Employee@
+      0050  32 30 32 36 22 7d 7d                             2026"}}
+    segment 4 server->client (123 bytes)
+      0000  00 00 00 77 7b 22 69 64 22 3a 31 2c 22 6f 6b 22  ...w{"id":1,"ok"
+      0010  3a 74 72 75 65 2c 22 64 61 74 61 22 3a 7b 22 73  :true,"data":{"s
+      0020  74 61 74 75 73 22 3a 22 41 55 54 48 45 4e 54 49  tatus":"AUTHENTI
+      0030  43 41 54 45 44 22 2c 22 75 73 65 72 6e 61 6d 65  CATED","username
+      0040  22 3a 22 61 79 65 73 68 61 22 2c 22 72 6f 6c 65  ":"ayesha","role
+      0050  22 3a 22 45 4d 50 4c 4f 59 45 45 22 2c 22 6d 75  ":"EMPLOYEE","mu
+      0060  73 74 5f 63 68 61 6e 67 65 5f 70 61 73 73 77 6f  st_change_passwo
+      0070  72 64 22 3a 66 61 6c 73 65 7d 7d                 rd":false}}
+    What an eavesdropper can find in the recorded bytes:
+      username                   'ayesha': VISIBLE
+      password                   'Employee@2026': VISIBLE
+      field name 'net_salary'    'net_salary': VISIBLE
+      net salary value           '173900.00': VISIBLE
+      employee name              'Ayesha Khan': VISIBLE
+
+[2] MODE B - encrypted port (default): login as ayesha, request salary slip, logout
+    9 TCP segments, 2287 bytes recorded
+    segment 1 client->server (451 bytes)
+      0000  00 00 01 bf 7b 22 74 79 70 65 22 3a 22 68 65 6c  ....{"type":"hel
+      0010  6c 6f 22 2c 22 76 65 72 73 69 6f 6e 22 3a 31 2c  lo","version":1,
+      0020  22 6d 6f 64 65 22 3a 22 73 65 63 75 72 65 22 2c  "mode":"secure",
+      0030  22 63 6c 69 65 6e 74 5f 6e 6f 6e 63 65 22 3a 22  "client_nonce":"
+      0040  34 58 4d 34 75 72 43 30 61 77 63 69 36 62 66 4f  4XM4urC0awci6bfO
+      0050  6a 68 67 46 70 77 3d 3d 22 2c 22 77 72 61 70 70  jhgFpw==","wrapp
+      0060  65 64 5f 6b 65 79 22 3a 22 43 47 7a 6c 51 67 43  ed_key":"CGzlQgC
+      0070  74 47 2f 4c 6a 65 56 49 63 67 6d 32 67 56 44 50  tG/LjeVIcgm2gVDP
+      0080  47 67 62 32 73 36 79 54 6e 4d 51 36 62 42 46 76  Ggb2s6yTnMQ6bBFv
+      0090  66 69 51 68 65 73 51 57 30 50 30 4b 75 42 43 47  fiQhesQW0P0KuBCG
+      ... (291 more bytes)
+    segment 2 server->client (241 bytes)
+      0000  00 00 00 76 7b 22 74 79 70 65 22 3a 22 68 65 6c  ...v{"type":"hel
+      0010  6c 6f 5f 61 63 6b 22 2c 22 76 65 72 73 69 6f 6e  lo_ack","version
+      0020  22 3a 31 2c 22 6d 6f 64 65 22 3a 22 73 65 63 75  ":1,"mode":"secu
+      0030  72 65 22 2c 22 73 65 72 76 65 72 5f 6e 6f 6e 63  re","server_nonc
+      0040  65 22 3a 22 58 30 66 55 46 45 6c 36 44 6a 77 34  e":"X0fUFEl6Djw4
+      0050  78 71 71 62 38 55 4f 7a 58 67 3d 3d 22 2c 22 73  xqqb8UOzXg==","s
+      0060  65 73 73 69 6f 6e 5f 69 64 22 3a 22 53 77 66 47  ession_id":"SwfG
+      0070  48 37 70 6a 4d 74 51 3d 22 7d 00 00 00 73 da 6c  H7pjMtQ="}...s.l
+      0080  83 36 3f d1 28 81 43 74 1e 07 b4 6a 86 37 06 cd  .6?.(.Ct...j.7..
+      0090  8b f2 ab 52 7b 8d eb 4e 9e fe 48 99 f5 c7 32 52  ...R{..N..H...2R
+      ... (81 more bytes)
+    segment 3 client->server (119 bytes)
+      0000  00 00 00 73 79 d1 a1 e3 95 3f 76 2f 5d cf 7a 23  ...sy....?v/].z#
+      0010  dd 40 66 68 04 0f 41 94 83 28 e0 82 39 58 1e 9f  .@fh..A..(..9X..
+      0020  9f a8 1a 68 78 5d fc 78 e9 2d 11 57 6e 1f d8 4b  ...hx].x.-.Wn..K
+      0030  69 c4 5a a8 ec b8 6f dc fd e1 33 da cd 34 34 3e  i.Z...o...3..44>
+      0040  44 7e 96 7f aa e3 3c 37 97 d4 09 f6 23 cd 2f b4  D~....<7....#./.
+      0050  49 50 6f 81 d7 7b 0c 7a 5b e4 05 58 64 66 48 b4  IPo..{.z[..XdfH.
+      0060  6d c5 23 d9 7e 04 30 b9 a1 c4 69 c3 53 12 a3 48  m.#.~.0...i.S..H
+      0070  e1 85 b0 bd e4 ca f2                             .......
+    segment 4 client->server (103 bytes)
+      0000  00 00 00 63 8e c2 6d 2a 4b 21 18 14 69 58 1a 2b  ...c..m*K!..iX.+
+      0010  0b be d7 36 f2 36 c2 6c 6f f1 16 0e 5d 00 25 f4  ...6.6.lo...].%.
+      0020  62 78 60 86 2e 11 e5 93 ce 2e 7c 99 5b 99 bc 4d  bx`.......|.[..M
+      0030  cd 14 95 9a 02 c7 ee b5 21 52 d2 95 da 01 37 ec  ........!R....7.
+      0040  90 9b b6 85 9a 6b 80 dc 6d 0a 74 0b 05 d4 21 c9  .....k..m.t...!.
+      0050  c7 72 47 1d dd 3b 50 7f 1b 37 ae ae b9 12 08 9e  .rG..;P..7......
+      0060  a1 ed a7 49 1d dd 83                             ...I...
+    What an eavesdropper can find in the recorded bytes:
+      username                   'ayesha': not present
+      password                   'Employee@2026': not present
+      field name 'net_salary'    'net_salary': not present
+      net salary value           '173900.00': not present
+      employee name              'Ayesha Khan': not present
+
+[3] The default server refuses plaintext
+    plaintext hello on the encrypted port: REFUSED (This port accepts only 'secure' sessions.)
+    The plaintext port exists only when the server is started with --lab-insecure.
+
+[4] Conclusion
+    Mode A exposes the password and the salary to anyone who can capture packets.
+    Mode B shows only an RSA-OAEP wrapped session key and AES-256-GCM ciphertext;
+    the password, OTPs and salary data never appear on the wire.

@@ -1,0 +1,19 @@
+PACKET CAPTURES
+
+A_plaintext.pcap   Real packets captured on the loopback interface, port 5051, while running
+                   python demo.py traffic --mode plaintext   (server in --lab-insecure mode)
+B_encrypted.pcap   Real packets captured on the loopback interface, port 5050, while running
+                   python demo.py traffic --mode secure      (server in default mode)
+
+Both were captured on 23 December 2026 on the build machine (Linux) with the scapy library,
+because Wireshark was not available there. Loopback delivers every frame twice; the duplicate
+copies were dropped, nothing else was changed. The files are standard .pcap files:
+
+  - open them in Wireshark and use Follow > TCP Stream, or
+  - run: python lab_pcap_view.py evidence/08_wireshark_captures/A_plaintext.pcap --find password
+
+They are genuine captures, but they are NOT Wireshark screenshots. If your instructor wants
+annotated Wireshark screenshots, open these two files in Wireshark, or capture your own by
+following docs/WIRESHARK_GUIDE.md.
+
+transport_tap_plaintext_vs_encrypted.txt is recorded by a relay inside "python demo.py transport".

@@ -1,0 +1,12 @@
+NMAP SCANS
+
+01_before_hardening.txt   Real Nmap 7.99 output. Server started with: python server.py --lab-insecure
+04_after_hardening.txt    Real Nmap 7.99 output. Server started with: python server.py
+                          Command: nmap -sT -Pn -p 5050,5051 127.0.0.1
+
+Both scans were run on 23 December 2026 on the build machine (Linux), against 127.0.0.1
+only. They are genuine and unedited, but they were not run on the group's Windows laptop.
+To produce your own, follow docs/NMAP_GUIDE.md.
+
+python_port_check_NOT_nmap.txt is a Python socket check from "python demo.py ports".
+It is not an Nmap report.

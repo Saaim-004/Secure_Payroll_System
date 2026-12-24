@@ -1,0 +1,22 @@
+Secure Payroll System - demonstration evidence
+Demonstration : Listening ports before and after hardening (Python TCP connect check)
+Generated     : 2026-12-21T00:33:02+00:00 by demo.py (genuine program output, not edited)
+Platform      : Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, Python 3.13.18
+Environment   : isolated sandbox - temporary SQLite database, freshly generated RSA-2048 keys, synthetic seed data, real server and client over loopback TCP. This is a Python socket connect check, NOT Nmap output; run the real scans with docs/NMAP_GUIDE.md and save them next to this file
+==============================================================================
+
+[1] Server started with --lab-insecure (before hardening)
+    127.0.0.1:33399  open   (encrypted application port)
+    127.0.0.1:38803  open   (PLAINTEXT lab port)
+
+[2] Server started normally (hardened default)
+    127.0.0.1:42283  open   (encrypted application port)
+    plaintext listener created: no
+    listening address: 127.0.0.1 (loopback only - not reachable from other machines)
+
+[3] Old ports after shutdown
+    127.0.0.1:33399  closed
+    127.0.0.1:38803  closed
+
+Note: the sandbox uses random free ports. The real server uses 5050 (encrypted) and,
+only with --lab-insecure, 5051 (plaintext).

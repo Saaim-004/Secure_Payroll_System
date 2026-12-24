@@ -1,0 +1,5 @@
+# Secure Payroll System - runtime dependencies (Python 3.10+, developed for 3.12)
+# Install:  python -m pip install -r requirements.txt
+bcrypt>=4.1,<6          # salted password hashing
+cryptography>=42        # AES-256-GCM, RSA-OAEP, RSA-PSS, HKDF (OpenSSL backend)
+rich>=13                # console tables and panels (client falls back to plain text)

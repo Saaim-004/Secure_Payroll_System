@@ -1,0 +1,44 @@
+Secure Payroll System - demonstration evidence
+Demonstration : Finance approval with OTP and RSA-PSS digital signatures on salary slips
+Generated     : 2026-12-21T00:32:58+00:00 by demo.py (genuine program output, not edited)
+Platform      : Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, Python 3.13.18
+Environment   : isolated sandbox - temporary SQLite database, freshly generated RSA-2048 keys, synthetic seed data, real server and client over loopback TCP
+==============================================================================
+
+[1] HR prepares the 2026-11 payroll - it stays pending
+    HR: prepare_payroll
+      -> OK {'batch_id': 2, 'payroll_month': '2026-11', 'status': 'PENDING_FINANCE_APPROVAL', 'employee_count': 10}
+    Employee view: status PENDING_FINANCE_APPROVAL, signature = None
+
+[2] Only Finance, after password + OTP, can approve
+    HR: approve_payroll
+      -> REFUSED [ACCESS_DENIED] Access denied: the HR role is not permitted to perform 'approve_payroll'.
+    Finance: approve_payroll WITHOUT step-up
+      -> REFUSED [STEP_UP_REQUIRED] This operation requires your password and a fresh OTP.
+    Finance: step_up_begin with a wrong password
+      -> REFUSED [INVALID_CREDENTIALS] Incorrect password.
+    Finance: step_up_begin with the correct password
+      -> OK {'status': 'OTP_REQUIRED', 'purpose': 'approve_payroll:2'}
+    Finance: step_up_verify with the OTP
+      -> OK {'status': 'STEP_UP_GRANTED', 'purpose': 'approve_payroll:2'}
+    Finance: approve_payroll
+      -> OK {'batch_id': 2, 'payroll_month': '2026-11', 'status': 'APPROVED', 'approved_by': 'omar.fin', 'slips_signed': 10}
+    Signature algorithm: RSA-PSS-SHA256, key fingerprint a078:8b1a:a898:2e76:dd6f:da0a:6b8f:b4b3
+    Finance: approve_payroll again (step-up is single-use)
+      -> REFUSED [STEP_UP_REQUIRED] This operation requires your password and a fresh OTP.
+
+[3] The employee receives the signed slip and verifies it locally
+    Slip: EMP-0001 Ayesha Khan 2026-11 gross 185000.00 net 173900.00 approved by omar.fin
+    Signature (base64, 344 chars): QITYsdRdxID0G0nWkPbxd5a4kAb29URLArRujEiFV5/CLxS29vkKy6AuJzt5...
+    Verify with the pinned public key: VALID
+
+[4] Any modification makes verification fail
+    net_salary changed to 999999.00      : INVALID
+    approver name changed                : INVALID
+    signature copied from another slip   : INVALID
+    verified with a different public key : INVALID
+
+[5] The private signing key never leaves the server
+    get_signing_public_key returns only: ['algorithm', 'fingerprint', 'public_key_pem']
+    PEM header: -----BEGIN PUBLIC KEY-----
+    Finance verify_batch: integrity_ok=True, batch_signature_valid=True

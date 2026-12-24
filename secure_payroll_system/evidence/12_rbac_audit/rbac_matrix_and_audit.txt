@@ -1,0 +1,66 @@
+Secure Payroll System - demonstration evidence
+Demonstration : Role-based access control enforced on the server, with audit trail
+Generated     : 2026-12-21T00:32:57+00:00 by demo.py (genuine program output, not edited)
+Platform      : Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, Python 3.13.18
+Environment   : isolated sandbox - temporary SQLite database, freshly generated RSA-2048 keys, synthetic seed data, real server and client over loopback TCP
+==============================================================================
+
+[1] Same request sent by each role (hand-built requests, no menu involved)
+      action                   EMPLOYEE     HR           FINANCE
+      my_slips                 allowed      allowed      allowed
+      list_employees           DENIED       allowed      allowed
+      get_employee             DENIED       allowed      DENIED
+      add_employee             DENIED       allowed      DENIED
+      record_attendance        DENIED       allowed      DENIED
+      propose_salary_change    DENIED       allowed      DENIED
+      prepare_payroll          DENIED       allowed      DENIED
+      decide_salary_change     DENIED       DENIED       allowed
+      approve_payroll          DENIED       DENIED       allowed+OTP
+      change_role              DENIED       DENIED       allowed+OTP
+      list_users               DENIED       DENIED       allowed
+      view_audit_log           DENIED       DENIED       allowed
+      'allowed'     = passed server-side authorisation
+      'allowed+OTP' = role is authorised but password + fresh OTP is still required
+      'DENIED'      = rejected with ACCESS_DENIED and written to the audit log
+
+[2] Object-level rule: an employee can read only their own salary slip
+    ayesha: my_slip for own record
+      -> OK {'status': 'own slip returned for Ayesha Khan'}
+    ayesha: my_slip with employee_id=2 (bilal)
+      -> REFUSED [ACCESS_DENIED] Access denied: you can only view your own salary slips.
+    ayesha: get_employee 2
+      -> REFUSED [ACCESS_DENIED] Access denied: the EMPLOYEE role is not permitted to perform 'get_employee'.
+
+[3] Separation of duties
+    HR prepared batch #2 (PENDING_FINANCE_APPROVAL)
+    HR: approve_payroll on the batch it prepared
+      -> REFUSED [ACCESS_DENIED] Access denied: the HR role is not permitted to perform 'approve_payroll'.
+    HR: propose a change to its OWN salary
+      -> REFUSED [ACCESS_DENIED] Separation of duties: you cannot change your own salary.
+    HR: change_role (make itself Finance)
+      -> REFUSED [ACCESS_DENIED] Access denied: the HR role is not permitted to perform 'change_role'.
+    Finance: prepare_payroll (preparation belongs to HR)
+      -> REFUSED [ACCESS_DENIED] Access denied: the FINANCE role is not permitted to perform 'prepare_payroll'.
+    Employee: an action that does not exist ('drop_database')
+      -> REFUSED [UNKNOWN_ACTION] Unknown or unsupported action.
+
+[4] Every denial above is in the audit log (viewed by Finance)
+    DENIED entries: 30
+      00:32:57 ayesha    EMPLOYEE ACCESS_DENIED            role EMPLOYEE is not permitted to perform 'change_role'
+      00:32:57 hina.hr   HR       ACCESS_DENIED            role HR is not permitted to perform 'change_role'
+      00:32:57 omar.fin  FINANCE  ACCESS_DENIED            'change_role' refused: password + OTP step-up missing or expired
+      00:32:57 ayesha    EMPLOYEE ACCESS_DENIED            role EMPLOYEE is not permitted to perform 'list_users'
+      00:32:57 hina.hr   HR       ACCESS_DENIED            role HR is not permitted to perform 'list_users'
+      00:32:57 ayesha    EMPLOYEE ACCESS_DENIED            role EMPLOYEE is not permitted to perform 'view_audit_log'
+      00:32:57 hina.hr   HR       ACCESS_DENIED            role HR is not permitted to perform 'view_audit_log'
+      00:32:57 ayesha    EMPLOYEE ACCESS_DENIED            attempt to read another employee's salary slip
+      00:32:57 ayesha    EMPLOYEE ACCESS_DENIED            role EMPLOYEE is not permitted to perform 'get_employee'
+      00:32:57 hina.hr   HR       ACCESS_DENIED            role HR is not permitted to perform 'approve_payroll'
+      00:32:57 hina.hr   HR       SALARY_CHANGE_REQUESTED  separation of duties: user tried to change their own salary
+      00:32:57 hina.hr   HR       ACCESS_DENIED            role HR is not permitted to perform 'change_role'
+      00:32:57 omar.fin  FINANCE  ACCESS_DENIED            role FINANCE is not permitted to perform 'prepare_payroll'
+      00:32:57 ayesha    None     ACCESS_DENIED            unknown action requested: 'drop_database'
+    HR: view_audit_log
+      -> REFUSED [ACCESS_DENIED] Access denied: the HR role is not permitted to perform 'view_audit_log'.
+    Finance: verify_audit_chain
+      -> OK {'valid': True, 'entries_checked': 46, 'first_invalid_audit_id': None}

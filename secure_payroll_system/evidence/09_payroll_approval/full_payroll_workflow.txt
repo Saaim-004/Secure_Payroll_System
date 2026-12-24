@@ -1,0 +1,74 @@
+Secure Payroll System - demonstration evidence
+Demonstration : End-to-end payroll workflow across all three roles
+Generated     : 2026-12-21T00:33:06+00:00 by demo.py (genuine program output, not edited)
+Platform      : Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, Python 3.13.18
+Environment   : isolated sandbox - temporary SQLite database, freshly generated RSA-2048 keys, synthetic seed data, real server and client over loopback TCP
+==============================================================================
+
+[1] HR adds an employee (CNIC and bank account are encrypted on arrival)
+    created EMP-0011 with login 'faisal' and a one-time temporary password
+
+[2] The proposed salary needs Finance; HR cannot decide it
+    HR: decide_salary_change
+      -> REFUSED [ACCESS_DENIED] Access denied: the HR role is not permitted to perform 'decide_salary_change'.
+    Finance: decide_salary_change APPROVE
+      -> OK {'change_id': 12, 'status': 'APPROVED'}
+
+[3] HR records attendance (two absences for the new employee)
+    HR: record_attendance 2026-11-02 ABSENT
+      -> OK {'status': 'ABSENT'}
+    HR: record_attendance 2026-11-03 ABSENT
+      -> OK {'status': 'ABSENT'}
+
+[4] The new employee must change the temporary password at first login
+    faisal: my_profile before changing the password
+      -> REFUSED [PASSWORD_CHANGE_REQUIRED] You must change your temporary password before continuing.
+    password changed
+
+[5] HR prepares the 2026-11 payroll
+    HR: prepare_payroll
+      -> OK {'batch_id': 2, 'payroll_month': '2026-11', 'status': 'PENDING_FINANCE_APPROVAL', 'employee_count': 11}
+      code      name             W/P/A/L         gross   absence  statutory         net
+      EMP-0001  Ayesha Khan      21/21/0/0   185000.00      0.00   11100.00   173900.00
+      EMP-0002  Bilal Ahmed      21/19/2/0   120000.00  11428.57    6514.29   102057.14
+      EMP-0003  Sara Malik       21/20/1/0    95000.00   4523.81    5428.57    85047.62
+      EMP-0004  Kamran Sheikh    21/21/0/0   110000.00      0.00    6600.00   103400.00
+      EMP-0005  Nadia Farooq     21/17/3/1    78000.00  11142.86    4011.43    62845.71
+      EMP-0006  Tariq Mehmood    21/21/0/0    88000.00      0.00    5280.00    82720.00
+      EMP-0007  Hina Raza        21/21/0/0   160000.00      0.00    9600.00   150400.00
+      EMP-0008  Usman Tariq      21/20/0/1   105000.00      0.00    6300.00    98700.00
+      EMP-0009  Omar Siddiqui    21/20/1/0   210000.00  10000.00   12000.00   188000.00
+      EMP-0010  Zainab Hussain   21/19/2/0   140000.00  13333.33    7600.00   119066.67
+      EMP-0011  Faisal Demo      21/19/2/0    60000.00   5714.29    3257.14    51028.57
+      total net 1217165.71; status PENDING_FINANCE_APPROVAL
+
+[6] Finance reviews, authenticates again and signs
+    Finance: verify_batch
+      -> OK {'status': 'integrity_ok=True'}
+    Finance: approve_payroll (after password + OTP)
+      -> OK {'batch_id': 2, 'payroll_month': '2026-11', 'status': 'APPROVED', 'approved_by': 'omar.fin', 'slips_signed': 11}
+
+[7] The employee views the slip and verifies the signature
+      Gross salary        : 60000.00
+      Days absent         : 2
+      Absence deduction   : 5714.29
+      Statutory deduction : 3257.14
+      Net salary          : 51028.57
+      Status              : APPROVED
+      Approved by         : omar.fin
+      RSA-PSS signature verified locally: VALID
+
+[8] Audit trail of the workflow (viewed by Finance)
+      hina.hr   PAYROLL_GENERATION       SUCCESS  payroll 2026-10 prepared via MANUAL for 10 employee(s); status PENDING
+      omar.fin  PAYROLL_APPROVAL         SUCCESS  payroll 2026-10 approved; authorisation: seed_data.py on the server co
+      omar.fin  DIGITAL_SIGNATURE        SUCCESS  RSA-PSS-SHA256 applied to batch manifest and 10 salary slip(s); key a0
+      hina.hr   EMPLOYEE_CREATED         SUCCESS  employee EMP-0011 created with login 'faisal' (role EMPLOYEE)
+      hina.hr   SALARY_CHANGE_REQUESTED  SUCCESS  salary change proposed for employee #11; awaiting Finance approval
+      omar.fin  SALARY_CHANGE_DECISION   SUCCESS  salary change for employee #11 APPROVED (requested by hina.hr)
+      hina.hr   ATTENDANCE_RECORDED      SUCCESS  2026-11-02: no mark -> ABSENT
+      hina.hr   ATTENDANCE_RECORDED      SUCCESS  2026-11-03: no mark -> ABSENT
+      faisal    PASSWORD_CHANGE          SUCCESS  password changed
+      hina.hr   PAYROLL_GENERATION       SUCCESS  payroll 2026-11 prepared via MANUAL for 11 employee(s); status PENDING
+      omar.fin  PAYROLL_APPROVAL         SUCCESS  payroll 2026-11 approved; authorisation: password + OTP step-up
+      omar.fin  DIGITAL_SIGNATURE        SUCCESS  RSA-PSS-SHA256 applied to batch manifest and 11 salary slip(s); key a0
+      faisal    SLIP_ACCESS              SUCCESS  salary slip 2026-11 viewed; integrity verified

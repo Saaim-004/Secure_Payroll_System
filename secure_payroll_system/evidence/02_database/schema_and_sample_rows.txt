@@ -1,0 +1,44 @@
+Secure Payroll System - demonstration evidence
+Demonstration : Database schema and what the tables contain
+Generated     : 2026-12-21T00:32:55+00:00 by demo.py (genuine program output, not edited)
+Platform      : Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, Python 3.13.18
+Environment   : isolated sandbox - temporary SQLite database, freshly generated RSA-2048 keys, synthetic seed data, real server and client over loopback TCP
+==============================================================================
+
+[1] Tables and row counts after seeding
+    attendance             580 row(s)
+    audit_log                4 row(s)
+    employees               10 row(s)
+    lockouts                 0 row(s)
+    otp_challenges           0 row(s)
+    payroll_batches          1 row(s)
+    salary_changes          11 row(s)
+    salary_records          10 row(s)
+    salary_structures       10 row(s)
+    scheduler_runs           0 row(s)
+    scheduler_state          0 row(s)
+    schema_info              1 row(s)
+    sessions                 0 row(s)
+    users                   10 row(s)
+
+[2] Constraints enforced by SQLite itself
+    second live batch for the same month: REJECTED (UNIQUE constraint failed: payroll_batches.payroll_month)
+    user with an unknown role: REJECTED (CHECK constraint failed: role IN ('EMPLOYEE', 'HR', 'FINANCE'))
+    attendance for a non-existent employee (foreign key): REJECTED (FOREIGN KEY constraint failed)
+    duplicate username: REJECTED (UNIQUE constraint failed: users.username)
+
+[3] Sample rows exactly as stored
+    users:
+      ayesha | EMPLOYEE | $2b$04$X0DQhLhF7H.DfrrIJHbJ7e...
+      bilal | EMPLOYEE | $2b$04$KmnBtCKbkACQ1TmCbt3Vp....
+      sara | EMPLOYEE | $2b$04$ZawnqYgpwjhW8thHboo6su...
+    employees:
+      EMP-0001 | Ayesha Khan | gcm1:l46LR4AkfYRNhgmIlOjs6WurWwMI81JoxYP...
+      EMP-0002 | Bilal Ahmed | gcm1:9PB10KL8HMM3aluNJgD1zizwVjrCldc0bFe...
+      EMP-0003 | Sara Malik | gcm1:0V0SrW78WLCkQ1cezjVB1RqUayKuUy1orvB...
+    salary_records:
+      EMP-0001 | 2026-10 | gcm1:9E0XAFYpG9wnJ1vKMNQFTw3U303rQ... | 0dd07c354530b2b6...
+      EMP-0002 | 2026-10 | gcm1:YiqKuKbEO+f986G1sgPwIfH1jADG7... | 2167ab0df780941a...
+      EMP-0003 | 2026-10 | gcm1:ywmB1pyTl7G5LEVAhVQS31+RsZE0k... | 1a3b5fee1c573feb...
+    payroll_batches:
+      1 | 2026-10 | APPROVED | hina.hr | omar.fin

@@ -1,0 +1,81 @@
+Secure Payroll System - demonstration evidence
+Demonstration : Password hashing, OTP multi-factor authentication and 3-attempt lockout
+Generated     : 2026-12-21T00:32:56+00:00 by demo.py (genuine program output, not edited)
+Platform      : Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, Python 3.13.18
+Environment   : isolated sandbox - temporary SQLite database, freshly generated RSA-2048 keys, synthetic seed data, real server and client over loopback TCP
+==============================================================================
+
+[1] Passwords are stored only as salted bcrypt hashes
+    Three employees share the demo password, yet every stored hash differs
+    because bcrypt generates a unique random salt per password:
+    (the sandbox uses bcrypt cost 4 for speed; the real system uses cost 12)
+      ayesha   $2b$04$.E.nYfPjQ5Z8.WAdaAjU5.h5d2ooSN5quaNp/AjpkTtHKtoW0UN7K
+      bilal    $2b$04$T7MySFBcF7nKBIxNT9AttOXVLnEvuGJwYv5dugeyyk4YgRP7f9Zzq
+      kamran   $2b$04$2gLoVQae5mbjqdMCI6cbweFXbMm5nLE2LxGlHXB9XX.i/1JaBJ5fu
+
+[2] Employee login needs the password only
+    login ayesha / correct password
+      -> OK {'status': 'AUTHENTICATED', 'username': 'ayesha', 'role': 'EMPLOYEE'}
+
+[3] HR login needs password AND a 6-digit OTP (valid 3 minutes)
+    login hina.hr / correct password
+      -> OK {'status': 'OTP_REQUIRED', 'username': 'hina.hr', 'role': 'HR'}
+    request before the OTP is entered (list_employees)
+      -> REFUSED [NOT_AUTHENTICATED] Authentication required.
+    What the database stores for this challenge (never the code itself):
+      otp_hash = 905a01b430ca713a658b280c201c074da551b9c99aff2218a6efa8e9a102d33c
+      otp_salt = c9f7d1a2cd07f443f9a492696ed5a547   lifetime = 180 seconds
+    Code delivered through the development channel: 424337
+    verify_otp with a WRONG code
+      -> REFUSED [OTP_INCORRECT] Incorrect OTP. 2 attempt(s) remaining.
+    verify_otp with the CORRECT code
+      -> OK {'status': 'AUTHENTICATED', 'username': 'hina.hr', 'role': 'HR'}
+    request after MFA (list_employees)
+      -> OK {'status': '10 employees returned'}
+
+[4] An expired OTP is rejected
+    (clock advanced by 181 seconds)
+    verify_otp with the correct but expired code
+      -> REFUSED [OTP_EXPIRED] The OTP has expired. Please start again.
+
+[5] Three consecutive wrong passwords lock the account
+    login bilal / wrong password (attempt 1)
+      -> REFUSED [INVALID_CREDENTIALS] Invalid username or password.
+    login bilal / wrong password (attempt 2)
+      -> REFUSED [INVALID_CREDENTIALS] Invalid username or password.
+    login bilal / wrong password (attempt 3)
+      -> REFUSED [ACCOUNT_LOCKED] Too many failed attempts. Account locked for 300 seconds.
+    login bilal / CORRECT password while locked
+      -> REFUSED [ACCOUNT_LOCKED] Too many failed attempts. Try again in 300 seconds.
+    (clock advanced by 301 seconds - cooldown over)
+    login bilal / correct password after cooldown
+      -> OK {'status': 'AUTHENTICATED', 'username': 'bilal', 'role': 'EMPLOYEE'}
+
+[6] OTP guessing is stopped by the same lockout
+    verify_otp wrong code (attempt 1)
+      -> REFUSED [OTP_INCORRECT] Incorrect OTP. 2 attempt(s) remaining.
+    verify_otp wrong code (attempt 2)
+      -> REFUSED [OTP_INCORRECT] Incorrect OTP. 1 attempt(s) remaining.
+    verify_otp wrong code (attempt 3)
+      -> REFUSED [ACCOUNT_LOCKED] Too many failed attempts. Account locked for 300 seconds.
+    login omar.fin / correct password while locked
+      -> REFUSED [ACCOUNT_LOCKED] Too many failed attempts. Try again in 300 seconds.
+
+[7] Audit log entries written by the steps above
+        # actor       action                 result   description
+        9 hina.hr     OTP_VERIFICATION       SUCCESS  LOGIN: OTP accepted
+       10 hina.hr     LOGIN_MFA              SUCCESS  login successful (password + OTP)
+       11 hina.hr     LOGIN                  SUCCESS  password verified; OTP challenge issued
+       12 hina.hr     OTP_VERIFICATION       FAILED   LOGIN: OTP expired
+       13 bilal       LOGIN                  FAILED   login failed: invalid credentials
+       14 bilal       LOGIN                  FAILED   login failed: invalid credentials
+       15 bilal       LOGIN                  FAILED   login failed: invalid credentials
+       16 bilal       ACCOUNT_LOCKED         DENIED   ALERT: account locked for 300s after 3 consecutive failed attempts
+       17 bilal       LOGIN                  DENIED   login refused: locked for another 300s
+       18 bilal       LOGIN                  SUCCESS  login successful (password)
+       19 omar.fin    LOGIN                  SUCCESS  password verified; OTP challenge issued
+       20 omar.fin    OTP_VERIFICATION       FAILED   LOGIN: incorrect OTP (attempt 1)
+       21 omar.fin    OTP_VERIFICATION       FAILED   LOGIN: incorrect OTP (attempt 2)
+       22 omar.fin    OTP_VERIFICATION       FAILED   LOGIN: incorrect OTP (attempt 3)
+       23 omar.fin    ACCOUNT_LOCKED         DENIED   ALERT: account locked for 300s after 3 consecutive failed attempts
+       24 omar.fin    LOGIN                  DENIED   login refused: locked for another 300s

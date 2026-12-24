@@ -1,0 +1,9 @@
+# Nmap 7.993SVN scan initiated Wed Dec 23 17:55:57 2026 as: nmap -sT -Pn -p 5050,5051 -oN evidence/07_nmap_scans/04_after_hardening.txt 127.0.0.1
+Nmap scan report for localhost (127.0.0.1)
+Host is up (0.000044s latency).
+
+PORT     STATE  SERVICE
+5050/tcp open   mmcc
+5051/tcp closed ida-agent
+
+# Nmap done at Wed Dec 23 17:55:57 2026 -- 1 IP address (1 host up) scanned in 0.02 seconds

@@ -1,0 +1,42 @@
+Secure Payroll System - demonstration evidence
+Demonstration : AES-256-GCM encryption of CNIC, bank account and salary data
+Generated     : 2026-12-21T00:32:58+00:00 by demo.py (genuine program output, not edited)
+Platform      : Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, Python 3.13.18
+Environment   : isolated sandbox - temporary SQLite database, freshly generated RSA-2048 keys, synthetic seed data, real server and client over loopback TCP
+==============================================================================
+
+[1] What SQLite actually stores (raw rows read straight from the file)
+    employees        : EMP-0001 Ayesha Khan
+      cnic_enc         = gcm1:i9dvgJ7FGgXN9EKpKaYI5ZnILIQ3kfAdnWuINNYsWqjvFiogLy8...
+      bank_account_enc = gcm1:KuRDqSZGh59p8u2kzzAduZk6hzKrc+YlmsnDyhjwMCV7VqDAvrd...
+    salary_structures: gross_salary_enc = gcm1:FB3KL+S7V0KWc4zR2QmjAIP7SXxqrVyxn6Q+AR+i9FTYVmSKAg=...
+    salary_records   : net_salary_enc   = gcm1:cAMdVzYcGdqp3foj+IDnv/Fsduv10mY4W7GrDaADOZN87YavzA=...
+                       record_hmac      = 0dd07c354530b2b662f3c94f057e6809e8cc6da759c26bf21af7a1223f716c44
+
+[2] The same record through the application, as an authorised HR user
+    cnic         = 00000-1000001-1
+    bank_account = PK00LABS0000000000000001
+    gross_salary = 185000.00
+
+[3] The plaintext values do not exist anywhere in the database files
+    search 200704 bytes of payroll.db for CNIC '00000-1000001-1': not found
+    search 200704 bytes of payroll.db for bank account 'PK00LABS0000000000000001': not found
+    search 200704 bytes of payroll.db for gross salary '185000.00': not found
+
+[4] An unauthorised role cannot obtain the decrypted record
+    ayesha (EMPLOYEE): get_employee
+      -> REFUSED [ACCESS_DENIED] Access denied: the EMPLOYEE role is not permitted to perform 'get_employee'.
+    An employee sees only a masked form of their own data: ***********01-1 / ********************0001
+
+[5] Wrong key, wrong row and modified ciphertext are all rejected (GCM tag)
+    decrypt with a different random 256-bit key: REJECTED (AES-GCM authentication failed)
+    decrypt under another employee's row id (ciphertext moved between rows): REJECTED (AES-GCM authentication failed)
+    decrypt after changing one character of the ciphertext: REJECTED (AES-GCM authentication failed)
+    decrypt with the correct key and row: 00000-1000001-1
+
+[6] The AES key itself is protected with RSA-OAEP (key wrapping)
+    keys/wrapped/data_key.wrapped: 256 bytes of RSA-OAEP ciphertext
+      first bytes: 625b5dea32b3ea61bd7ce4b1ae727d8a393f4c5e79a13a05...
+    unwrap with a different RSA private key: REJECTED (RSA-OAEP decryption failed)
+    unwrap with the key-encryption private key: 32-byte AES-256 key recovered (done by the server at start-up)
+    The data key is never stored in SQLite and never leaves the server process.

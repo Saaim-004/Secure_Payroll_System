@@ -1,0 +1,61 @@
+Secure Payroll System - demonstration evidence
+Demonstration : Salary record integrity (HMAC-SHA256) and tamper detection
+Generated     : 2026-12-21T00:32:59+00:00 by demo.py (genuine program output, not edited)
+Platform      : Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, Python 3.13.18
+Environment   : isolated sandbox - temporary SQLite database, freshly generated RSA-2048 keys, synthetic seed data, real server and client over loopback TCP
+==============================================================================
+
+[1] A valid record passes integrity verification
+    record_hmac stored with the row: 312597fd18e84f70ef85e7dc988c38bb953f3edd999099656c679fdb8a50e79e
+    employee reads own slip (untouched record)
+      -> OK {}
+      net salary 173900.00; AES-256-GCM and HMAC-SHA256 verified by server
+
+[2] Insider edits an attendance column directly in SQLite
+    SQL> UPDATE salary_records SET days_absent = 5 ... (run with direct database access, bypassing the application)
+    employee reads own slip
+      -> REFUSED [INTEGRITY_VIOLATION] TAMPERING DETECTED: salary record #11 (EMP-0001, 2026-11) failed HMAC-SHA256 integrity verification - the stored record no longer matches its integrity value.
+
+[3] Insider overwrites the encrypted net salary with a plain number
+    SQL> UPDATE salary_records SET net_salary_enc = '999999.00' ...
+    employee reads own slip
+      -> REFUSED [INTEGRITY_VIOLATION] TAMPERING DETECTED: salary record #11 (EMP-0001, 2026-11) failed AES-GCM authentication - an encrypted amount was modified or replaced directly in the database.
+
+[4] Insider copies the ciphertext of the highest salary into their own row
+    SQL> UPDATE salary_records SET net_salary_enc = <ciphertext of omar.fin> ...
+    employee reads own slip
+      -> REFUSED [INTEGRITY_VIOLATION] TAMPERING DETECTED: salary record #11 (EMP-0001, 2026-11) failed AES-GCM authentication - an encrypted amount was modified or replaced directly in the database.
+
+[5] Insider who even holds the AES data key forges a valid ciphertext
+    The forged value decrypts correctly (AES-GCM passes), but the HMAC key is a
+    separate key, so the record no longer matches its integrity value:
+    employee reads own slip
+      -> REFUSED [INTEGRITY_VIOLATION] TAMPERING DETECTED: salary record #11 (EMP-0001, 2026-11) failed HMAC-SHA256 integrity verification - the stored record no longer matches its integrity value.
+    HR: get_batch (tampered row is flagged, values withheld)
+      -> OK {'status': "[('EMP-0001', 'TAMPERED'), ('EMP-0002', 'OK'), ('EMP-0003', 'OK')]"}
+    Finance: approve_payroll on the tampered batch
+      -> REFUSED [INTEGRITY_VIOLATION] TAMPERING DETECTED: salary record #11 (EMP-0001, 2026-11) failed HMAC-SHA256 integrity verification - the stored record no longer matches its integrity value.
+    after restoring the original row: employee reads own slip
+      -> OK {}
+      net salary 173900.00; AES-256-GCM and HMAC-SHA256 verified by server
+
+[6] Insider marks the batch APPROVED in SQL to skip Finance
+    employee reads own slip
+      -> REFUSED [INTEGRITY_VIOLATION] TAMPERING DETECTED: salary record #11 is marked APPROVED but does not carry a valid Finance RSA-PSS signature.
+
+[7] INTEGRITY_FAILURE entries recorded during this demonstration
+        # actor       action                 result   description
+       11 ayesha      INTEGRITY_FAILURE      FAILED   TAMPERING DETECTED: salary record #11 (EMP-0001, 2026-11) failed HMAC-SHA2
+       12 ayesha      INTEGRITY_FAILURE      FAILED   TAMPERING DETECTED: salary record #11 (EMP-0001, 2026-11) failed AES-GCM a
+       13 ayesha      INTEGRITY_FAILURE      FAILED   TAMPERING DETECTED: salary record #11 (EMP-0001, 2026-11) failed AES-GCM a
+       14 ayesha      INTEGRITY_FAILURE      FAILED   TAMPERING DETECTED: salary record #11 (EMP-0001, 2026-11) failed HMAC-SHA2
+       15 hina.hr     INTEGRITY_FAILURE      FAILED   TAMPERING DETECTED: salary record #11 (EMP-0001, 2026-11) failed HMAC-SHA2
+       21 omar.fin    INTEGRITY_FAILURE      FAILED   TAMPERING DETECTED: salary record #11 (EMP-0001, 2026-11) failed HMAC-SHA2
+       24 ayesha      INTEGRITY_FAILURE      FAILED   TAMPERING DETECTED: salary record #11 is marked APPROVED but does not carr
+
+[8] The audit log is tamper-evident too (HMAC hash chain)
+    Finance: verify_audit_chain (untouched log)
+      -> OK {'valid': True, 'entries_checked': 24, 'first_invalid_audit_id': None}
+    SQL> UPDATE audit_log SET description = 'nothing happened' WHERE audit_id = 11
+    Finance: verify_audit_chain (after the edit)
+      -> OK {'valid': False, 'entries_checked': 10, 'first_invalid_audit_id': 11}

@@ -1,0 +1,46 @@
+Secure Payroll System - demonstration evidence
+Demonstration : Automatic payroll preparation on the 23rd with duplicate guard
+Generated     : 2026-12-21T00:33:03+00:00 by demo.py (genuine program output, not edited)
+Platform      : Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, Python 3.13.18
+Environment   : isolated sandbox - temporary SQLite database, freshly generated RSA-2048 keys, synthetic seed data, real server and client over loopback TCP
+==============================================================================
+
+[1] Simulated date 2026-12-22 - one day before the payroll day
+    NOT_DUE: Payroll for 2026-12 is due on day 23; simulated/actual date is 2026-12-22.
+
+[2] Simulated date 2026-12-23 - the scheduler prepares the batch
+    BATCH_CREATED: Batch #2 prepared for 2026-12 with 10 employee(s); status PENDING_FINANCE_APPROVAL.
+    payroll_batches for 2026-12: [(2, 'PENDING_FINANCE_APPROVAL', 'SYSTEM', 'SCHEDULER')]
+
+[3] The next checks on the same day and the following day do nothing
+    2026-12-23: SKIPPED_DUPLICATE: Duplicate guard: the scheduler already handled 2026-12 at 2026-12-21T00:33:03+00:00 (BATCH_CREATED).
+    2026-12-24: SKIPPED_DUPLICATE: Duplicate guard: the scheduler already handled 2026-12 at 2026-12-21T00:33:03+00:00 (BATCH_CREATED).
+
+[4] Server restart: the guard is in the database, so it still holds
+    after restart, 2026-12-25: SKIPPED_DUPLICATE: Duplicate guard: the scheduler already handled 2026-12 at 2026-12-21T00:33:03+00:00 (BATCH_CREATED).
+    payroll_batches for 2026-12: [(2, 'PENDING_FINANCE_APPROVAL', 'SYSTEM', 'SCHEDULER')]  (still exactly one)
+
+[5] Manual preparation of the same month by HR is refused as a duplicate
+    HR: prepare_payroll 2026-12
+      -> REFUSED [DUPLICATE_PAYROLL] Payroll for 2026-12 already exists (batch #2, status PENDING_FINANCE_APPROVAL).
+    HR: scheduler_trigger (lab trigger through the client)
+      -> OK {'action': 'SKIPPED_DUPLICATE', 'payroll_month': '2026-12', 'batch_id': 2, 'detail': 'Duplicate guard: the scheduler already handled 2026-12 at 2026-12-21T00:33:03+00:00 (BATCH_CREATED).'}
+
+[6] The batch waits for Finance: password + OTP + RSA signature
+    Finance: approve_payroll without step-up
+      -> REFUSED [STEP_UP_REQUIRED] This operation requires your password and a fresh OTP.
+    Finance: approve_payroll after password + OTP
+      -> OK {'batch_id': 2, 'payroll_month': '2026-12', 'status': 'APPROVED', 'approved_by': 'omar.fin', 'slips_signed': 10}
+
+[7] Scheduler status as shown to HR
+    payroll_day         : 23
+    current_month       : 2026-12
+    current_month_batch : {'batch_id': 2, 'status': 'APPROVED', 'prepared_via': 'SCHEDULER'}
+    next_automatic_run  : 2027-01-23
+    last_check_result   : SKIPPED_DUPLICATE for 2026-12
+    scheduler_runs: 2026-12 SCHEDULER BATCH_CREATED batch=2
+
+[8] Background thread: a server whose calendar says it is the 23rd
+    scheduler thread running: True
+    batch created without any request: [(2, 'PENDING_FINANCE_APPROVAL', 'SYSTEM', 'SCHEDULER')]
+    after several more timer ticks, batches for 2026-12: 1
